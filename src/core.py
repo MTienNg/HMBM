@@ -1,10 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Nghiệp vụ: load mô hình, chuẩn hóa dữ liệu upload, suy luận, metrics.
-
-Pipeline khớp 1:1 với scripts/train_models.py (tái lập từ code nhóm Nhom1):
-strip cột -> nhãn Bot=1 -> bỏ inf/NaN -> bỏ 'Fwd Header Length.1' ->
-bỏ cột phương sai 0 (theo danh sách bundle) -> StandardScaler -> PCA(23) -> mô hình.
-"""
+# Inference core: model loading, input normalization, prediction, metrics.
 import json
 from functools import lru_cache
 from pathlib import Path
@@ -40,7 +35,7 @@ def _load(name: str):
 
 
 def load_pipeline():
-    """Trả về (bundle, scaler, pca, {key: model})."""
+    # returns (bundle, scaler, pca, {key: model})
     bundle = load_bundle()
     scaler = _load("scaler")
     pca = _load("pca")
@@ -49,20 +44,13 @@ def load_pipeline():
 
 
 def clean_upload(df: pd.DataFrame, bundle: dict) -> pd.DataFrame:
-    """Chuẩn hóa CSV upload về đúng 67 đặc trưng mà mô hình expects.
-
-    - strip tên cột, đổi nhãn ' Label' -> 'Label'
-    - ép số, thay +-inf bằng NaN, impute bằng median tập train (không drop dòng,
-      web demo cần trả kết quả cho từng dòng upload)
-    - bổ sung cột thiếu bằng median; loại cột thừa (kể cả 10 cột zero-variance)
-    """
+    # normalize an uploaded CSV to the 67 training features (no row drop)
     df = df.copy()
     df.columns = df.columns.str.strip()
 
     feats = list(bundle["features"])
     medians = bundle.get("impute_medians", {})
 
-    # giữ cột Label nếu có (chỉ để đối chiếu)
     label_col = None
     if "Label" in df.columns:
         label_col = df["Label"].astype(str).str.strip()
@@ -78,16 +66,12 @@ def clean_upload(df: pd.DataFrame, bundle: dict) -> pd.DataFrame:
 
 
 def predict_all(X: pd.DataFrame, scaler, pca, models: dict, key: str) -> dict:
-    """Suy luận bằng một mô hình. Trả scores (cao = bất thường) & y_pred 0/1.
-
-    X là DataFrame đúng thứ tự 67 cột của bundle — truyền thẳng DataFrame
-    (scaler fit bằng DataFrame, numpy input sẽ gây UserWarning feature-names).
-    """
+    # pass the DataFrame as-is: the scaler was fitted with feature names
     Xs = scaler.transform(X)
     Xp = pca.transform(Xs)
     model = models[key]
-    pred_raw = model.predict(Xp)                    # -1 anomaly, 1 normal
-    scores = -model.decision_function(Xp)           # càng cao càng bất thường
+    pred_raw = model.predict(Xp)  # -1 anomaly, 1 normal
+    scores = -model.decision_function(Xp)  # higher = more anomalous
     return {
         "scores": scores,
         "pred": (pred_raw == -1).astype(int),
@@ -108,12 +92,8 @@ def metrics_from_labels(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
             "precision": precision, "recall": recall, "f1": f1, "accuracy": acc}
 
 
-def parse_labels(raw: pd.DataFrame, X: pd.DataFrame) -> pd.Series:
-    """Map nhãn gốc về 0/1 (BENIGN=0, còn lại = 1). Trả None nếu không có cột Label.
-
-    Đọc từ raw (df gốc chưa reindex) để giữ đúng thứ tự dòng của CSV upload;
-    dùng X.attrs['label'] khi clean_upload đã bắt được nhãn trước khi reindex.
-    """
+def parse_labels(raw: pd.DataFrame, X: pd.DataFrame):
+    # map ground-truth labels to 0/1 (BENIGN=0, else 1); None when no Label
     lab = X.attrs.get("label")
     if lab is None:
         for col in raw.columns:
