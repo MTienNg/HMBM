@@ -57,16 +57,16 @@ except FileNotFoundError as e:
     st.error(str(e))
     st.stop()
 
-# scenario toggle: Bot (Friday-Morning pipeline) vs PortScan (Friday-Afternoon file)
+# scenario toggle: which scoring pipeline to use (not a data choice)
 scenario = st.sidebar.radio(
-    "Kịch bản dữ liệu",
+    "Pipeline chấm điểm",
     ["bot", "portscan"],
-    format_func=lambda v: "Botnet (Friday Morning)" if v == "bot"
-    else "PortScan (Friday Afternoon)",
+    format_func=lambda v: "Botnet — Friday Morning" if v == "bot"
+    else "PortScan — Friday Afternoon",
     index=0,
-    disabled=False,
 )
-st.caption("Pipeline chấm điểm — áp dụng cho cả kịch bản demo và file CSV upload.")
+st.caption("Bộ mô hình + scaler + ngưỡng huấn luyện trên dữ liệu tương ứng. "
+           "Chọn pipeline khớp với loại dữ liệu sẽ phân tích.")
 if scenario != st.session_state.get("_scenario"):
     st.session_state["_scenario"] = scenario
 bundle_ps, scaler_ps, pca_ps, models_ps = (None, None, None, None)
@@ -138,12 +138,11 @@ with tab_analysis:
         if lab_cols:
             vals = set(raw[lab_cols[0]].dropna().astype(str).str.strip().unique())
             if "PortScan" in vals and scenario == "bot":
-                st.warning("File này chứa nhãn PortScan (nguồn Friday Afternoon). "
-                           "Chuyển 'Kịch bản dữ liệu' ở sidebar sang PortScan "
-                           "để chấm bằng đúng pipeline.")
+                st.warning("File chứa nhãn PortScan. Chuyển 'Pipeline chấm điểm' "
+                           "ở sidebar sang PortScan — Friday Afternoon để chấm đúng.")
             elif "Bot" in vals and scenario == "portscan":
-                st.warning("File này chứa nhãn Bot (nguồn Friday Morning). "
-                           "Chuyển 'Kịch bản dữ liệu' ở sidebar về Botnet.")
+                st.warning("File chứa nhãn Bot. Chuyển 'Pipeline chấm điểm' ở "
+                           "sidebar về Botnet — Friday Morning để chấm đúng.")
 
     MAX_ROWS = 20000
     trunc_note = ""
