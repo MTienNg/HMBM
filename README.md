@@ -63,7 +63,7 @@ run.bat
 
 Lần đầu: tạo venv → cài requirements → train models (khoảng 1 phút) → mở app.
 
-## Chức năng (nhiệm vụ thành viên 5)
+## Chức năng
 
 - ✅ Upload CSV luồng mạng (CICIDS2017 format) + 3 kịch bản demo sẵn
 - ✅ Tích hợp 3 mô hình: LOF / One-Class SVM / Isolation Forest (chọn ở sidebar)
