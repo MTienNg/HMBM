@@ -185,8 +185,10 @@ with tab_analysis:
             state = "st-warn"
             status = "Chỉ có cảnh báo nhiễu"
             desc = (f"Gắn cờ {n_anom:,} luồng nhưng không trúng luồng Bot nào "
-                    f"({n_bot} luồng Bot trong dữ liệu bị bỏ sót) — mô hình hiện tại "
-                    "không nhận diện được hành vi này.")
+                    f"({n_bot} luồng Bot trong dữ liệu bị bỏ sót). Lưu ý: dữ liệu "
+                    "khác ngày huấn luyện có thể tăng cảnh báo nhầm (domain shift) — "
+                    "các luồng gắn cờ dưới đây đều có điểm cao, hãy đối chiếu đặc trưng "
+                    "trước khi kết luận.")
         else:
             state = "st-ok"
             status = "Không phát hiện bất thường"
@@ -194,14 +196,17 @@ with tab_analysis:
                     f"({n_bot} luồng Bot thực đều bị bỏ sót).")
     else:
         if rate >= 0.15:
-            state, status = "st-alert", "Nhiều luồng bất thường"
+            state, status = "st-alert", "Nhiều luồng gắn cờ"
         elif rate >= 0.05:
-            state, status = "st-warn", "Có luồng bất thường"
+            state, status = "st-warn", "Có luồng gắn cờ"
         else:
             state, status = "st-ok", "Lưu lượng ổn định"
         desc = (f"{n_anom:,}/{n_total:,} luồng được gắn cờ ({rate:.1%}) theo "
-                f"{core.KEY_TO_LABEL[model_key]}{trunc_note} — ngưỡng nền của mô hình "
-                "là 5% (contamination). Cảnh báo mang tính tham chiếu.")
+                f"{core.KEY_TO_LABEL[model_key]}{trunc_note}. File không có nhãn "
+                "đối chiếu nên không xác định được đây là tấn công hay nhiễu — "
+                "mô hình one-class giữ ngưỡng nền 5% (contamination); tỷ lệ gắn cờ "
+                "cao hơn nhiều trên dữ liệu sạch cho thấy lệch phân phối (domain shift) "
+                "giữa ngày nguồn và ngày huấn luyện.")
     st.markdown(verdict_card(state, f"{rate:.1%}", "luồng gắn cờ",
                              status, desc), unsafe_allow_html=True)
 
