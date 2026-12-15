@@ -120,16 +120,45 @@ with tab_analysis:
                 label_series = raw[col].astype(str).str.strip()
                 break
 
-    # verdict card: big number, status right, italic note
+    # verdict card: label-aware status, big number, italic note
     n_total = len(y_pred)
     n_anom = int(y_pred.sum())
     rate = n_anom / max(n_total, 1)
-    state = "st-alert" if rate > 0.10 else "st-ok"
-    status = "Phát hiện bất thường" if rate > 0.10 else "Lưu lượng ổn định"
-    desc = (f"{n_anom:,}/{n_total:,} luồng được gắn cờ bất thường "
-            f"({rate:.1%}) theo {core.KEY_TO_LABEL[model_key]}{trunc_note}. "
-            "Cảnh báo mang tính tham chiếu, cần kiểm tra bối cảnh trước khi kết luận.")
-    st.markdown(verdict_card(state, f"{rate:.1%}", "luồng bất thường",
+    if y_true is not None:
+        n_bot = int((y_true == 1).sum())
+        n_flag_bot = int(((y_true == 1) & (y_pred == 1)).sum())
+        n_flag_ben = n_anom - n_flag_bot
+        rec = n_flag_bot / max(n_bot, 1)
+        if n_flag_bot > 0:
+            state = "st-alert" if rec >= 0.30 else "st-warn"
+            status = "Phát hiện bất thường"
+            desc = (f"Gắn cờ {n_anom:,}/{n_total:,} luồng ({rate:.1%}) theo "
+                    f"{core.KEY_TO_LABEL[model_key]}{trunc_note}: trong đó "
+                    f"{n_flag_bot}/{n_bot} luồng Bot thực (recall {rec:.1%}), "
+                    f"{n_flag_ben} cảnh báo nhầm trên lưu lượng BENIGN. "
+                    "Cảnh báo mang tính tham chiếu, cần kiểm tra bối cảnh trước khi kết luận.")
+        elif n_anom > 0:
+            state = "st-warn"
+            status = "Chỉ có cảnh báo nhiễu"
+            desc = (f"Gắn cờ {n_anom:,} luồng nhưng không trúng luồng Bot nào "
+                    f"({n_bot} luồng Bot trong dữ liệu bị bỏ sót) — mô hình hiện tại "
+                    "không nhận diện được hành vi này.")
+        else:
+            state = "st-ok"
+            status = "Không phát hiện bất thường"
+            desc = (f"Không luồng nào vượt ngưỡng bất thường trong {n_total:,} luồng "
+                    f"({n_bot} luồng Bot thực đều bị bỏ sót).")
+    else:
+        if rate >= 0.15:
+            state, status = "st-alert", "Nhiều luồng bất thường"
+        elif rate >= 0.05:
+            state, status = "st-warn", "Có luồng bất thường"
+        else:
+            state, status = "st-ok", "Lưu lượng ổn định"
+        desc = (f"{n_anom:,}/{n_total:,} luồng được gắn cờ ({rate:.1%}) theo "
+                f"{core.KEY_TO_LABEL[model_key]}{trunc_note} — ngưỡng nền của mô hình "
+                "là 5% (contamination). Cảnh báo mang tính tham chiếu.")
+    st.markdown(verdict_card(state, f"{rate:.1%}", "luồng gắn cờ",
                              status, desc), unsafe_allow_html=True)
 
     st.markdown(metric_row([
@@ -178,7 +207,7 @@ with tab_analysis:
                 columns=["Dự đoán BENIGN", "Dự đoán Bất thường"])
             st.bar_chart(cm, stack=True, color=[EMERALD, RED], horizontal=True)
 
-    st.markdown('<div class="sec">Luồng có điểm bất thường cao nhất</div>',
+    st.markdown('<div class="sec">Luồng bị gắn cờ bất thường</div>',
                 unsafe_allow_html=True)
     show = raw.head(n_total).copy()
     show["anomaly_score"] = np.round(scores, 5)
@@ -188,7 +217,12 @@ with tab_analysis:
         show["label_goc"] = label_series.to_numpy()
         cols_first.append("label_goc")
     other = [c for c in show.columns if c not in cols_first][:8]
-    top = show.sort_values("anomaly_score", ascending=False).head(50)
+    only_flag = st.checkbox("Chỉ hiện luồng bị gắn cờ Anomaly", value=True)
+    pool = show[show["prediction"] == "Anomaly"] if only_flag else show
+    top = pool.sort_values("anomaly_score", ascending=False).head(50)
+    if top.empty:
+        st.info("Không luồng nào bị gắn cờ — hiển thị 50 luồng có điểm cao nhất.")
+        top = show.sort_values("anomaly_score", ascending=False).head(50)
     st.dataframe(top[cols_first + other], width="stretch", height=320)
 
     st.download_button(
