@@ -66,6 +66,7 @@ scenario = st.sidebar.radio(
     index=0,
     disabled=False,
 )
+st.caption("Pipeline chấm điểm — áp dụng cho cả kịch bản demo và file CSV upload.")
 if scenario != st.session_state.get("_scenario"):
     st.session_state["_scenario"] = scenario
 bundle_ps, scaler_ps, pca_ps, models_ps = (None, None, None, None)
@@ -105,23 +106,24 @@ tab_analysis, tab_eval, tab_method = st.tabs(
 with tab_analysis:
     src = st.radio("Nguồn dữ liệu", ["Kịch bản demo", "Tải CSV lên"],
                    horizontal=True)
-    if scenario == "portscan":
-        ps_path = Path(core.DATA_DIR) / "demo_portscan.csv"
-        if not ps_path.is_file():
-            st.error("Thiếu data/demo_portscan.csv — chạy scripts/train_portscan.py")
-            st.stop()
-        raw = pd.read_csv(ps_path, low_memory=False)
-        st.caption("Dữ liệu PortScan thật (CICIDS2017 Friday Afternoon): "
-                   f"{len(raw):,} luồng — {int((raw['Label'] != 'BENIGN').sum()):,} luồng quét cổng.")
-    elif src == "Kịch bản demo":
-        scen_map = {
-            "demo_mixed.csv": "Hỗn hợp: 4.000 BENIGN + 600 Bot",
-            "demo_benign.csv": "Toàn BENIGN (1.000 luồng)",
-            "demo_bot.csv": "Toàn Bot (600 luồng)",
-        }
-        scen = st.selectbox("Kịch bản", list(scen_map),
-                            format_func=scen_map.get)
-        raw = core.load_demo_csv(scen)
+    if src == "Kịch bản demo":
+        if scenario == "portscan":
+            ps_path = Path(core.DATA_DIR) / "demo_portscan.csv"
+            if not ps_path.is_file():
+                st.error("Thiếu data/demo_portscan.csv — chạy scripts/train_portscan.py")
+                st.stop()
+            raw = pd.read_csv(ps_path, low_memory=False)
+            st.caption("Dữ liệu PortScan thật (CICIDS2017 Friday Afternoon): "
+                       f"{len(raw):,} luồng — {int((raw['Label'] != 'BENIGN').sum()):,} luồng quét cổng.")
+        else:
+            scen_map = {
+                "demo_mixed.csv": "Hỗn hợp: 4.000 BENIGN + 600 Bot",
+                "demo_benign.csv": "Toàn BENIGN (1.000 luồng)",
+                "demo_bot.csv": "Toàn Bot (600 luồng)",
+            }
+            scen = st.selectbox("Kịch bản", list(scen_map),
+                                format_func=scen_map.get)
+            raw = core.load_demo_csv(scen)
     else:
         up = st.file_uploader(
             "CSV luồng mạng theo định dạng CICIDS2017 (cột Label để đối chiếu)",
@@ -131,6 +133,17 @@ with tab_analysis:
                     "Friday-WorkingHours-Morning.pcap_ISCX.csv.")
             st.stop()
         raw = pd.read_csv(up, low_memory=False)
+        # peek labels to warn when the file does not match the active pipeline
+        lab_cols = [c for c in raw.columns if c.strip().lower() == "label"]
+        if lab_cols:
+            vals = set(raw[lab_cols[0]].dropna().astype(str).str.strip().unique())
+            if "PortScan" in vals and scenario == "bot":
+                st.warning("File này chứa nhãn PortScan (nguồn Friday Afternoon). "
+                           "Chuyển 'Kịch bản dữ liệu' ở sidebar sang PortScan "
+                           "để chấm bằng đúng pipeline.")
+            elif "Bot" in vals and scenario == "portscan":
+                st.warning("File này chứa nhãn Bot (nguồn Friday Morning). "
+                           "Chuyển 'Kịch bản dữ liệu' ở sidebar về Botnet.")
 
     MAX_ROWS = 20000
     trunc_note = ""
