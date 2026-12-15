@@ -39,14 +39,13 @@ CSS = f"""
   text-transform: uppercase; color: rgba(249,249,249,0.55); margin-top: 3px;
 }}
 
-/* Metric card: 8px left accent border, bold value, 10px uppercase label */
+/* Metric card: neutral border, bold value, 10px uppercase label */
 .metric-row {{ display: flex; gap: 14px; flex-wrap: wrap; margin: 2px 0 16px 0; }}
 .metric-card {{
   flex: 1; min-width: 150px;
   background: rgba(18, 18, 20, 0.65);
   backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-left: 8px solid var(--accent, {CYAN});
+  border: 1px solid rgba(255, 255, 255, 0.07);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
   border-radius: 10px;
   padding: 16px 18px;
@@ -62,11 +61,11 @@ CSS = f"""
   margin-top: 8px;
 }}
 
-/* Verdict card: 8px top border, status top right, italic description 1.8 */
+/* Verdict card: neutral border, status top right, italic description 1.8 */
 .verdict {{
   background: rgba(18, 18, 20, 0.65);
   backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
   border-radius: 12px;
   padding: 20px 24px 16px 24px;
@@ -93,11 +92,9 @@ CSS = f"""
   font-style: italic; line-height: 1.8; font-weight: 300;
   color: rgba(249,249,249,0.65); font-size: 0.92rem; margin-top: 10px;
 }}
-.st-ok    {{ border-top: 8px solid {EMERALD}; }}
+/* status colors apply to text only */
 .st-ok .status    {{ color: {EMERALD}; }}
-.st-warn  {{ border-top: 8px solid {AMBER}; }}
 .st-warn .status  {{ color: {AMBER}; }}
-.st-alert {{ border-top: 8px solid {RED}; }}
 .st-alert .status {{ color: {RED}; }}
 
 /* Section heading, plain */
@@ -133,17 +130,17 @@ div[data-testid="stSidebar"] hr {{
 
 
 def metric_row(items: list) -> str:
-    # items: list of (label, value, accent) tuples
+    # items: list of (label, value) tuples; cards share one neutral style
     cards = "".join(
-        f'<div class="metric-card" style="--accent:{accent}">'
+        '<div class="metric-card">'
         f'<div class="value">{value}</div><div class="label">{label}</div></div>'
-        for label, value, accent in items
+        for label, value in items
     )
     return '<div class="metric-row">' + cards + "</div>"
 
 
 def verdict_card(state: str, number: str, unit: str, status: str, desc: str) -> str:
-    # state: st-ok / st-warn / st-alert
+    # state selects the status text color only
     return (
         f'<div class="verdict {state}"><div class="main">'
         f'<div class="number">{number}<span class="unit">{unit}</span></div>'

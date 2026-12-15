@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from theme import (AMBER, CYAN, CSS, EMERALD, GRAY, RED,
+from theme import (AMBER, CYAN, CSS, EMERALD, RED,
                    metric_row, verdict_card)  # noqa: E402
 import core  # noqa: E402
 
@@ -44,10 +44,9 @@ with st.sidebar:
     )
     st.divider()
     st.markdown(
-        '<div class="readout">Trained one-class on 30,000 BENIGN flows. '
-        "StandardScaler then PCA (95% variance). "
-        "Ground-truth labels are used only for scoring after prediction."
-        "</div>",
+        '<div class="readout">Mô hình học một lớp trên 30.000 luồng BENIGN, '
+        "chuẩn hóa StandardScaler rồi PCA 95% phương sai. "
+        "Nhãn gốc chỉ dùng để đối chiếu sau dự đoán.</div>",
         unsafe_allow_html=True,
     )
 
@@ -134,11 +133,11 @@ with tab_analysis:
                              status, desc), unsafe_allow_html=True)
 
     st.markdown(metric_row([
-        ("Tổng luồng", f"{n_total:,}", CYAN),
-        ("Bình thường", f"{n_total - n_anom:,}", EMERALD),
-        ("Bất thường", f"{n_anom:,}", RED),
-        ("Tỷ lệ cảnh báo", f"{rate:.1%}", AMBER),
-        ("Thành phần PCA", str(res["n_components"]), GRAY),
+        ("Tổng luồng", f"{n_total:,}"),
+        ("Bình thường", f"{n_total - n_anom:,}"),
+        ("Bất thường", f"{n_anom:,}"),
+        ("Tỷ lệ cảnh báo", f"{rate:.1%}"),
+        ("Thành phần PCA", str(res["n_components"])),
     ]), unsafe_allow_html=True)
 
     c1, c2 = st.columns(2)
