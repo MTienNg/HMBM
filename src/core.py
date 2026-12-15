@@ -20,27 +20,30 @@ KEY_TO_LABEL = {
 }
 
 
-@lru_cache(maxsize=2)
-def load_bundle() -> dict:
-    path = MODELS_DIR / "bundle.json"
-    if not path.is_file():
-        raise FileNotFoundError(
-            "Thiếu models/bundle.json — hãy chạy: python scripts/train_models.py")
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
 @lru_cache(maxsize=8)
 def _load(name: str):
     return joblib.load(MODELS_DIR / f"{name}.joblib")
 
 
-def load_pipeline():
-    # returns (bundle, scaler, pca, {key: model})
-    bundle = load_bundle()
-    scaler = _load("scaler")
-    pca = _load("pca")
-    models = {k: _load(k) for k in MODEL_KEYS}
+def load_pipeline(variant: str = "bot"):
+    # returns (bundle, scaler, pca_or_None, {key: model}); pca None when unused
+    bundle = load_bundle(variant)
+    scaler = _load("ps_scaler" if variant == "portscan" else "scaler")
+    pca = None
+    if bundle.get("n_pca_components", 0):
+        pca = _load("pca")
+    models = {k: _load(("ps_" if variant == "portscan" else "") + k)
+              for k in MODEL_KEYS}
     return bundle, scaler, pca, models
+
+
+@lru_cache(maxsize=2)
+def load_bundle(variant: str = "bot") -> dict:
+    name = "bundle_portscan.json" if variant == "portscan" else "bundle.json"
+    path = MODELS_DIR / name
+    if not path.is_file():
+        raise FileNotFoundError(f"Thiếu models/{name} — chạy scripts/train_*.py")
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def clean_upload(df: pd.DataFrame, bundle: dict) -> pd.DataFrame:
@@ -67,15 +70,19 @@ def clean_upload(df: pd.DataFrame, bundle: dict) -> pd.DataFrame:
 
 def predict_all(X: pd.DataFrame, scaler, pca, models: dict, key: str) -> dict:
     # pass the DataFrame as-is: the scaler was fitted with feature names
-    Xs = scaler.transform(X)
-    Xp = pca.transform(Xs)
+    Xu = X.clip(lower=0)
+    if pca is None:
+        Xs = np.log1p(Xu)
+        Xs = scaler.transform(Xs)
+    else:
+        Xs = pca.transform(scaler.transform(Xu))
     model = models[key]
-    pred_raw = model.predict(Xp)  # -1 anomaly, 1 normal
-    scores = -model.decision_function(Xp)  # higher = more anomalous
+    pred_raw = model.predict(Xs)  # -1 anomaly, 1 normal
+    scores = -model.decision_function(Xs)  # higher = more anomalous
     return {
         "scores": scores,
         "pred": (pred_raw == -1).astype(int),
-        "n_components": int(Xp.shape[1]),
+        "n_components": int(Xs.shape[1]),
     }
 
 

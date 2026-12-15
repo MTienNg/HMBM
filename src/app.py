@@ -57,7 +57,29 @@ except FileNotFoundError as e:
     st.error(str(e))
     st.stop()
 
-m_info = bundle["models"][model_key]
+# scenario toggle: Bot (Friday-Morning pipeline) vs PortScan (Friday-Afternoon file)
+scenario = st.sidebar.radio(
+    "Kịch bản dữ liệu",
+    ["bot", "portscan"],
+    format_func=lambda v: "Botnet (Friday Morning)" if v == "bot"
+    else "PortScan (Friday Afternoon)",
+    index=0,
+    disabled=False,
+)
+if scenario != st.session_state.get("_scenario"):
+    st.session_state["_scenario"] = scenario
+bundle_ps, scaler_ps, pca_ps, models_ps = (None, None, None, None)
+if scenario == "portscan":
+    try:
+        bundle_ps, scaler_ps, pca_ps, models_ps = core.load_pipeline("portscan")
+    except FileNotFoundError as e:
+        st.error(str(e))
+        st.stop()
+bundle_active = bundle_ps if scenario == "portscan" else bundle
+scaler_active = scaler_ps if scenario == "portscan" else scaler
+pca_active = pca_ps if scenario == "portscan" else pca
+models_active = models_ps if scenario == "portscan" else models
+m_info = bundle_active["models"][model_key]
 curves = bundle.get("curves", {}).get(model_key, {})
 
 # top bar: brand left, active model right
@@ -83,7 +105,15 @@ tab_analysis, tab_eval, tab_method = st.tabs(
 with tab_analysis:
     src = st.radio("Nguồn dữ liệu", ["Kịch bản demo", "Tải CSV lên"],
                    horizontal=True)
-    if src == "Kịch bản demo":
+    if scenario == "portscan":
+        ps_path = Path(core.DATA_DIR) / "demo_portscan.csv"
+        if not ps_path.is_file():
+            st.error("Thiếu data/demo_portscan.csv — chạy scripts/train_portscan.py")
+            st.stop()
+        raw = pd.read_csv(ps_path, low_memory=False)
+        st.caption("Dữ liệu PortScan thật (CICIDS2017 Friday Afternoon): "
+                   f"{len(raw):,} luồng — {int((raw['Label'] != 'BENIGN').sum()):,} luồng quét cổng.")
+    elif src == "Kịch bản demo":
         scen_map = {
             "demo_mixed.csv": "Hỗn hợp: 4.000 BENIGN + 600 Bot",
             "demo_benign.csv": "Toàn BENIGN (1.000 luồng)",
@@ -109,8 +139,9 @@ with tab_analysis:
         raw = raw.head(MAX_ROWS)
 
     with st.spinner("Đang phân tích..."):
-        X = core.clean_upload(raw, bundle)
-        res = core.predict_all(X, scaler, pca, models, model_key)
+        X = core.clean_upload(raw, bundle_active)
+        res = core.predict_all(X, scaler_active, pca_active, models_active,
+                               model_key)
     scores, y_pred = res["scores"], res["pred"]
     y_true = core.parse_labels(raw, X)
     label_series = X.attrs.get("label")
@@ -166,7 +197,8 @@ with tab_analysis:
         ("Bình thường", f"{n_total - n_anom:,}"),
         ("Bất thường", f"{n_anom:,}"),
         ("Tỷ lệ cảnh báo", f"{rate:.1%}"),
-        ("Thành phần PCA", str(res["n_components"])),
+        (("Thành phần PCA" if scenario == "bot" else "Chiều dữ liệu"),
+         str(res["n_components"])),
     ]), unsafe_allow_html=True)
 
     c1, c2 = st.columns(2)
